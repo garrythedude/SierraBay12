@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <!-- sierra-galaxy-map, build 76 (dde1def8132009ca2efea2ad90f1ba8f8596b769): made by tools/build.js, not to be edited here -->
+  <script>window.STARMAP_CTX = "%STARMAP_CTX%";</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Галактическая карта SierraBay12</title>
+  <link rel="icon" href="data:,">
+  <!-- Loading screen: styled inline so it shows at once; the stylesheet is in <body> so it does not block it -->
+  <style>
+    html { background: #05060a; color-scheme: dark; }
+    body { margin: 0; overflow: hidden; }
+    #loading {
+      position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px;
+      background: #05060a; color: #8a96ad; text-align: center; padding: 24px;
+      font: 12px/1.45 "JetBrains Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+      transition: opacity .25s ease-out;
+    }
+    #loading p { margin: 0; max-width: 560px; letter-spacing: .04em; white-space: pre-line; overflow-wrap: anywhere; }
+    #loading.failed p { color: #d9e2f2; font-size: 13px; }
+    #loading a { color: #ffd800; }
+    #loading i {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 2px solid rgba(255, 216, 0, .16); border-top-color: #ffd800;
+      animation: loading-spin .9s linear infinite;
+    }
+    #loading.failed i { display: none; }
+    #loading.done { opacity: 0; pointer-events: none; }
+    @keyframes loading-spin { to { transform: rotate(1turn); } }
+    @keyframes loading-pulse { 50% { opacity: .35; } }
+    @media (prefers-reduced-motion: reduce) {
+      #loading { transition: none; }
+      #loading i { animation: loading-pulse 1.6s ease-in-out infinite; }
+    }
+  </style>
+  <noscript><style>#loading { display: none; }</style></noscript>
+</head>
+<body>
+  <div id="loading" role="status"><i></i><p>Загрузка карты…</p></div>
+  <script>
+    // a script that failed to load or threw before the first frame: the loading screen says so and stays
+    (() => {
+      const box = document.getElementById('loading');
+      function fail(e) {
+        if (e.target !== window && !(e.target instanceof HTMLScriptElement)) return; // an image, a stylesheet: not fatal
+        if (!box.isConnected || box.classList.contains('done') || box.classList.contains('failed')) return;
+        box.classList.add('failed');
+        box.lastChild.textContent = 'Не удалось запустить карту. Закройте окно и откройте его снова.';
+      }
+      addEventListener('error', fail, true); // capture: a script's load error does not bubble
+      addEventListener('unhandledrejection', fail);
+    })();
+  </script>
+  <link rel="stylesheet" href="starmap.css">
+  <div id="app">
+    <div id="view">
+      <canvas id="gl" role="img" aria-label="Галактическая карта"></canvas>
+    </div>
+
+    <header class="panel top">
+      <div class="title">
+        <h1>Галактическая карта <span>SierraBay12</span></h1>
+        <p class="sub">Известный космос · 2310-е<span id="build" hidden></span></p>
+      </div>
+      <form class="search" id="search" autocomplete="off" role="search">
+        <input id="q" type="search" list="sys-list" placeholder="Найти систему…" aria-label="Найти систему" spellcheck="false">
+        <datalist id="sys-list"></datalist>
+      </form>
+    </header>
+
+    <aside class="panel legend" id="legend" aria-label="Легенда">
+      <button class="legend-toggle" id="legend-toggle" aria-expanded="true" aria-controls="legend-body">Легенда</button>
+      <div id="legend-body">
+        <h2>Территории</h2>
+        <ul id="lg-factions" class="lg-factions"></ul>
+        <h2>Системы</h2>
+        <ul class="lg-types" id="lg-types"></ul>
+        <h2>Гейтвеи</h2>
+        <ul class="lg-gw">
+          <li><svg viewBox="0 0 34 8"><line class="gw gw-working" x1="1" y1="4" x2="33" y2="4"/></svg>рабочий</li>
+          <li><svg viewBox="0 0 34 8"><line class="gw gw-closed" x1="1" y1="4" x2="33" y2="4"/></svg>закрытый</li>
+          <li><svg viewBox="0 0 34 8"><line class="gw gw-unstable" x1="1" y1="4" x2="33" y2="4"/></svg>нестабильный</li>
+        </ul>
+        <h2>Слои</h2>
+        <div class="toggles">
+          <label><input type="checkbox" data-layer="labels" checked> подписи</label>
+          <label><input type="checkbox" data-layer="gateways" checked> гейтвеи</label>
+          <label title="Границы и заливка территорий, логотипы фракций"><input type="checkbox" data-layer="territories" checked> границы</label>
+          <label title="Сетка, круги расстояний и фон карты"><input type="checkbox" data-layer="markup" checked> разметка</label>
+        </div>
+      </div>
+    </aside>
+
+    <div class="panel zoom" role="group" aria-label="Масштаб">
+      <button id="zoom-in" title="Приблизить" aria-label="Приблизить">+</button>
+      <button id="zoom-out" title="Отдалить" aria-label="Отдалить">−</button>
+      <button id="zoom-reset" title="Показать всю карту" aria-label="Показать всю карту">⌂</button>
+      <button id="about-btn" title="О карте" aria-label="О карте">i</button>
+    </div>
+
+    <div id="tip" class="tip" role="tooltip" hidden></div>
+    <div id="peek" class="tip" role="tooltip" hidden></div>
+
+    <dialog id="about">
+      <h2>О карте</h2>
+      <p>Интерактивная версия галактической карты из лора <b>SierraBay12</b>. Наведите курсор на систему или территорию, чтобы увидеть краткую справку. Клик по системе закрепляет карточку, из неё можно открыть статью на <a href="https://sierra.celadon.pro/" target="_blank" rel="noopener">вики Sierra</a>. Закрыть карточку можно крестиком в её углу или кликом по пустому космосу.</p>
+      <p>Лор и исходная карта — авторов <a href="https://github.com/Baystation12/Baystation12" target="_blank" rel="noopener">Baystation12</a> и <a href="https://github.com/SierraBay/SierraBay12" target="_blank" rel="noopener">SierraBay12</a>. Данные и тексты карты распространяются по лицензии <a href="https://creativecommons.org/licenses/by-sa/3.0/deed.ru" target="_blank" rel="noopener">CC BY-SA 3.0</a>, код — по <a href="https://github.com/garrythedude/sierra-galaxy-map/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a>. <a href="https://github.com/garrythedude/sierra-galaxy-map" target="_blank" rel="noopener">Исходный код</a>.</p>
+      <form method="dialog" class="dlg-actions">
+        <button>Закрыть</button>
+      </form>
+    </dialog>
+  </div>
+
+  <noscript><p class="noscript">Для работы карты нужен JavaScript.</p></noscript>
+  <script src="starmap_data.js"></script>
+  <script src="starmap_core.js"></script>
+  <script src="starmap_shell.js"></script>
+</body>
+</html>
