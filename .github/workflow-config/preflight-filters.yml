@@ -6,5 +6,6 @@ dm:
   - 'test/check-paths.sh'
   - 'test/run-test.sh'
   - 'tgui/**'
+  - 'mods/starmap_background/**'
   - 'scripts/build-tgui.cjs'
   - '.github/actions/build-tgui/**'
