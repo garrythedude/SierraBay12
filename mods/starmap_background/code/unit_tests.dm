@@ -75,12 +75,42 @@
 	return 1
 
 /datum/unit_test/starmap_page
-	name = "STARMAP: The Page Shall Have One Place For The Character"
+	name = "STARMAP: The Page Shall Come With Its Files"
 
 /datum/unit_test/starmap_page/start_test()
-	var/count = length(splittext(file2text('mods/starmap_background/map/starmap.html'), "\"%STARMAP_CTX%\"")) - 1
-	if(count == 1)
-		pass("map/starmap.html has one \"%STARMAP_CTX%\".")
+	var/page = file2text('mods/starmap_background/map/starmap.html')
+	var/datum/asset/simple/starmap/map = get_asset_datum(/datum/asset/simple/starmap)
+	var/regex/links = regex(@{"(?:src|href)="(starmap[^"]*)""}, "g")
+	var/found = 0
+	var/fails = 0
+	while(links.Find(page))
+		found++
+		var/datum/asset_cache_item/item = map.assets[links.group[1]]
+		if(!istype(item) || !item.legacy || !item.keep_local_name)
+			fails++
+			log_bad("map/starmap.html loads '[links.group[1]]', which is not sent to the player under this name.")
+	// With the placeholder left in it the page knows that the character comes from the window around it.
+	if(!findtext(page, "\"%STARMAP_CTX%\""))
+		fails++
+		log_bad("map/starmap.html has no \"%STARMAP_CTX%\".")
+
+	if(!found || fails)
+		fail("map/starmap.html does not fit the game: [found] file(s), [fails] error(s).")
 	else
-		fail("map/starmap.html has [count] \"%STARMAP_CTX%\" instead of one.")
+		pass("map/starmap.html comes with its [found] files.")
+	return 1
+
+/datum/unit_test/starmap_wiki
+	name = "STARMAP: Only The Wiki Shall Open"
+
+/datum/unit_test/starmap_wiki/start_test()
+	var/fails = 0
+	for(var/address in list(null, 5, "", "https://example.com/", "javascript:alert(1)", "https://sierra.celadon.pro.example.com/", " https://sierra.celadon.pro/"))
+		if(open_starmap_wiki(null, address))
+			fails++
+			log_bad("'[address]' was opened.")
+	if(fails)
+		fail("[fails] address(es) outside the wiki were opened.")
+	else
+		pass("No address outside the wiki was opened.")
 	return 1

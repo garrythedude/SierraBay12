@@ -679,11 +679,17 @@
 			var/val = params["homeworld"]
 			if(!istext(val) || !sm_item)
 				return FALSE
-			var/list/avail = sm_item.get_available_homeworlds()
-			if(!(val in avail))
-				return FALSE
-			sm_item.apply_homeworld(user, val)
+			// The map has marked the homeworld already: whatever comes of it, the update shows the character as it is.
+			// Applying the current homeworld again would reset the culture and faction chosen by hand.
+			if(val != cultural_info[TAG_HOMEWORLD] && (val in sm_item.get_available_homeworlds()))
+				sm_item.apply_homeworld(user, val)
 			return TRUE
+		if("open_starmap")
+			send_starmap(user.client, !!params["again"])
+			return TRUE
+		if("open_wiki")
+			open_starmap_wiki(user, params["url"])
+			return FALSE
 		if("add_language")
 			if(!lang_item)
 				return FALSE

@@ -52,22 +52,6 @@ const baseData = (
   maxQueued: 3,
   maxLoadoutSlots: 5,
   maxGearCost: 30,
-  starmapInfo: {
-    Sol: {
-      title: 'Sol System',
-      faction: 'SCG',
-      color: '#4c88c4',
-      desc: 'Cradle of human civilization.',
-      worlds: 'Earth, Mars',
-    },
-    TauCeti: {
-      title: 'Tau Ceti',
-      faction: 'SCG',
-      color: '#4c88c4',
-      desc: 'Urban core world Ceti Epsilon.',
-      worlds: 'Ceti Epsilon',
-    },
-  },
   hasDonLoadout: 0,
   activeTab: 'physical',
   isGuest: 0,
@@ -325,17 +309,11 @@ describe('CharacterSetup', () => {
     expect(container.textContent).toContain('Radio, main');
   });
 
-  test('renders Background tab, opens native StarMap modal, searches and selects world', () => {
-    mockData = baseData({
+  const backgroundData = (starmap: CharacterSetupData['starmap']) =>
+    baseData({
       activeTab: 'background',
       background: {
         tokens: [
-          {
-            tag: 'culture',
-            label: 'Culture',
-            value: 'Martian, Surfacer',
-            description: 'Born under the Martian dome.',
-          },
           {
             tag: 'home_system',
             label: 'Residence',
@@ -343,9 +321,7 @@ describe('CharacterSetup', () => {
             description: 'Cradle world.',
           },
         ],
-        languages: [
-          { index: 1, name: 'Schechi', required: 0, warning: '' },
-        ],
+        languages: [{ index: 1, name: 'Schechi', required: 0, warning: '' }],
         remainingLanguages: 1,
         availableLanguages: ['Tradeband'],
         recordsBanned: 0,
@@ -362,117 +338,113 @@ describe('CharacterSetup', () => {
         emailPass: '',
         emailBranches: [{ name: 'Employee', allowed: 0 }],
       },
-      starmap: {
-        currentHomeworld: 'Earth',
-        currentSystem: 'Sol',
-        availableSystems: { Sol: 1, TauCeti: 1 },
-        planetsBySystem: { Sol: ['Earth', 'Mars'], TauCeti: ['Ceti Epsilon'] },
-      },
+      starmap,
     });
-
+  const available = { sol: ['Earth', 'Mars'], 't-ceti': ['Ceti Epsilon'] };
+  const mapFrame = () => container.querySelector('iframe');
+  const show = (starmap: CharacterSetupData['starmap']) => {
+    mockData = backgroundData(starmap);
     act(() => {
       root.render(<CharacterSetup />);
     });
+  };
+  const fromMap = (starmap: unknown, source?: Window | null) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { starmap },
+          source: source === undefined ? mapFrame()!.contentWindow : source,
+        }),
+      );
+    });
 
-    expect(container.textContent).toContain('Martian, Surfacer');
+  test('opens the star map in a sandboxed frame and passes messages both ways', () => {
+    show({ url: null, available, current: 'Earth' });
+    expect(container.textContent).toContain('Earth');
     act(() => {
       findBtn('Open Star Map')!.click();
     });
-    expect(mockAct).not.toHaveBeenCalledWith('open_starmap');
-    expect(container.textContent).toContain('Sol System');
-    expect(container.textContent).toContain('Selectable Worlds');
+    // the files are asked for first
+    expect(mockAct).toHaveBeenCalledWith('open_starmap', {});
+    expect(mapFrame()).toBeNull();
+    expect(container.textContent).toContain('Loading the map');
 
-    const marsBtn = Array.from(
-      container.querySelectorAll<HTMLButtonElement>('.CsStarMapWorldBtn'),
-    ).find((b) => b.textContent?.includes('Mars'));
-    expect(marsBtn).toBeTruthy();
-    act(() => {
-      marsBtn!.click();
-    });
-    expect(mockAct).toHaveBeenCalledWith('set_homeworld', {
-      homeworld: 'Mars',
-    });
+    show({ url: 'starmap.html', available, current: 'Earth' });
+    expect(mapFrame()!.getAttribute('src')).toBe('starmap.html');
+    expect(mapFrame()!.getAttribute('sandbox')).not.toContain(
+      'allow-same-origin',
+    );
+    const post = jest.fn();
+    mapFrame()!.contentWindow!.postMessage = post;
+    expect(post).not.toHaveBeenCalled();
+    fromMap({ ready: true });
+    expect(post).toHaveBeenLastCalledWith(
+      { starmap: { available, current: 'Earth' } },
+      '*',
+    );
+
+    mockAct.mockClear();
+    fromMap({ set_homeworld: 'Mars' });
+    fromMap({ open_wiki: 'https://sierra.celadon.pro/index.php/Sol' });
+    expect(mockAct.mock.calls).toEqual([
+      ['set_homeworld', { homeworld: 'Mars' }],
+      ['open_wiki', { url: 'https://sierra.celadon.pro/index.php/Sol' }],
+    ]);
+
+    // another window, or anything else in the message, does nothing
+    fromMap({ set_homeworld: 'Mars' }, window);
+    fromMap({ set_homeworld: 5 });
+    fromMap(null);
+    expect(mockAct).toHaveBeenCalledTimes(2);
+
+    // the character as it is now goes to the map after each update, also when it is the same
+    show({ url: 'starmap.html', available, current: 'Earth' });
+    expect(post).toHaveBeenCalledTimes(2);
+    show({ url: 'starmap.html', available, current: 'Mars' });
+    expect(post).toHaveBeenLastCalledWith(
+      { starmap: { available, current: 'Mars' } },
+      '*',
+    );
 
     act(() => {
-      findBtn('Systems (44)')!.click();
+      findBtn('X')!.click();
     });
-    expect(container.textContent).toContain('Tau Ceti');
+    expect(mapFrame()).toBeNull();
   });
 
-  test('blocks Ctrl+wheel window zoom and zooms StarMap viewBox on wheel', () => {
-    mockData = baseData({
-      activeTab: 'background',
-      background: {
-        tokens: [],
-        languages: [],
-        remainingLanguages: 0,
-        availableLanguages: [],
-        recordsBanned: 0,
-        records: {
-          public: '',
-          medical: '',
-          employment: '',
-          security: '',
-          memory: '',
-        },
-        persistMedSnapshot: null,
-        showPersistMed: 0,
-        emailAddr: '',
-        emailPass: '',
-        emailBranches: [],
-      },
-      starmap: {
-        currentHomeworld: 'Earth',
-        currentSystem: 'Sol',
-        availableSystems: { Sol: 1 },
-        planetsBySystem: { Sol: ['Earth'] },
-      },
-    });
-
-    act(() => {
-      root.render(<CharacterSetup />);
-    });
-
-    const plainWheel = new WheelEvent('wheel', {
-      deltaY: -100,
-      cancelable: true,
-      bubbles: true,
-    });
-    window.dispatchEvent(plainWheel);
-    expect(plainWheel.defaultPrevented).toBe(false);
-
-    const ctrlWheel = new WheelEvent('wheel', {
-      deltaY: -100,
-      ctrlKey: true,
-      cancelable: true,
-      bubbles: true,
-    });
-    window.dispatchEvent(ctrlWheel);
-    expect(ctrlWheel.defaultPrevented).toBe(true);
-
+  test('offers another try when the star map does not load', () => {
+    show({ url: 'starmap.html', available, current: null });
     act(() => {
       findBtn('Open Star Map')!.click();
     });
-
-    const viewport = container.querySelector(
-      '.CsStarMapViewport',
-    ) as HTMLDivElement;
-    const svg = viewport.querySelector('svg') as SVGSVGElement;
-    const readVbWidth = () =>
-      Number((svg.getAttribute('viewBox') || '').split(/\s+/)[2]);
-    const beforeWidth = readVbWidth();
-
-    const mapWheel = new WheelEvent('wheel', {
-      deltaY: -120,
-      ctrlKey: true,
-      cancelable: true,
-      bubbles: true,
-    });
     act(() => {
-      viewport.dispatchEvent(mapWheel);
+      jest.advanceTimersByTime(20000);
     });
-    expect(mapWheel.defaultPrevented).toBe(true);
-    expect(readVbWidth()).toBeLessThan(beforeWidth);
+    expect(mapFrame()).toBeNull();
+    expect(container.textContent).toContain('The map did not load');
+    act(() => {
+      findBtn('Try again')!.click();
+    });
+    expect(mockAct).toHaveBeenLastCalledWith('open_starmap', { again: 1 });
+    fromMap({ ready: true });
+    act(() => {
+      jest.advanceTimersByTime(60000);
+    });
+    expect(mapFrame()).not.toBeNull();
+  });
+
+  test('blocks Ctrl+wheel window zoom', () => {
+    show({ url: null, available, current: 'Earth' });
+    for (const ctrlKey of [false, true]) {
+      const wheel = new WheelEvent('wheel', {
+        deltaY: -100,
+        ctrlKey,
+        cancelable: true,
+        bubbles: true,
+      });
+      window.dispatchEvent(wheel);
+      expect(wheel.defaultPrevented).toBe(ctrlKey);
+    }
   });
 
   test('syncs preview map background color and triggers refresh_preview after mount', () => {
