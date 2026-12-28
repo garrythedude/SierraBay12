@@ -111,7 +111,6 @@ GLOBAL_TYPED_NEW(tgui_character_setup_state, /datum/tgui_state/character_setup)
 	data["maxQueued"] = config.maximum_queued_characters
 	data["maxLoadoutSlots"] = config.loadout_slots
 	data["maxGearCost"] = config.max_gear_cost < INFINITY ? config.max_gear_cost : null
-	data["starmapInfo"] = tgui_build_starmap_info()
 	data["hasDonLoadout"] = FALSE
 	#ifdef MODPACK_DON_LOADOUT
 	data["hasDonLoadout"] = TRUE
@@ -146,7 +145,7 @@ GLOBAL_TYPED_NEW(tgui_character_setup_state, /datum/tgui_state/character_setup)
 			data["physical"] = tgui_build_physical_data(user)
 		if("background")
 			data["background"] = tgui_build_background_data(user)
-			data["starmap"] = tgui_build_starmap_dynamic()
+			data["starmap"] = tgui_build_starmap_data(user)
 		if("occupation")
 			data["occupation"] = tgui_build_occupation_data(user)
 		if("roles")

@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <!-- sierra-galaxy-map, build 76 (dde1def8132009ca2efea2ad90f1ba8f8596b769): made by tools/build.js, not to be edited here -->
+  <!-- sierra-galaxy-map, build 85 (69b3dbd8440835fb1125427b49d4e02bc4c61eb7): made by tools/build.js, not to be edited here -->
   <script>window.STARMAP_CTX = "%STARMAP_CTX%";</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Галактическая карта SierraBay12</title>
@@ -13,16 +13,16 @@
     body { margin: 0; overflow: hidden; }
     #loading {
       position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px;
-      background: #05060a; color: #8a96ad; text-align: center; padding: 24px;
-      font: 12px/1.45 "JetBrains Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+      background: #05060a; color: #98a1b1; text-align: center; padding: 24px;
+      font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
       transition: opacity .25s ease-out;
     }
-    #loading p { margin: 0; max-width: 560px; letter-spacing: .04em; white-space: pre-line; overflow-wrap: anywhere; }
-    #loading.failed p { color: #d9e2f2; font-size: 13px; }
-    #loading a { color: #ffd800; }
+    #loading p { margin: 0; max-width: 560px; white-space: pre-line; overflow-wrap: anywhere; }
+    #loading.failed p { color: #dfe3ea; }
+    #loading a { color: #e2b23c; }
     #loading i {
       width: 26px; height: 26px; border-radius: 50%;
-      border: 2px solid rgba(255, 216, 0, .16); border-top-color: #ffd800;
+      border: 2px solid #e2b23c29; border-top-color: #e2b23c;
       animation: loading-spin .9s linear infinite;
     }
     #loading.failed i { display: none; }
@@ -58,45 +58,58 @@
       <canvas id="gl" role="img" aria-label="Галактическая карта"></canvas>
     </div>
 
-    <header class="panel top">
-      <div class="title">
-        <h1>Галактическая карта <span>SierraBay12</span></h1>
-        <p class="sub">Известный космос · 2310-е<span id="build" hidden></span></p>
+    <button type="button" class="side-toggle" id="side-toggle" aria-expanded="true" aria-controls="side" aria-label="Меню" title="Меню"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 3.5h16M1 9h16M1 14.5h16"/></svg></button>
+    <aside class="side" id="side" aria-label="Меню карты">
+      <header class="top">
+        <h1 lang="en">SierraBay12 Galactic Map</h1>
+        <p class="sub">Known Space · 2310s<span id="build" hidden></span></p>
+      </header>
+      <section>
+        <form class="search" id="search" autocomplete="off" role="search">
+          <label for="q">Найти систему</label>
+          <div class="combo">
+            <input id="q" type="search" role="combobox" aria-expanded="false" aria-controls="sys-list" aria-autocomplete="list" placeholder="Например, Sol или Гильгамеш" spellcheck="false">
+            <button type="button" id="q-open" tabindex="-1" aria-label="Список систем" title="Список систем"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6"/></svg></button>
+            <ul class="sys-list" id="sys-list" role="listbox" aria-label="Системы" hidden></ul>
+          </div>
+        </form>
+      </section>
+      <div class="legend" id="legend">
+        <section>
+          <h2>Территории</h2>
+          <ul id="lg-factions" class="lg-factions"></ul>
+        </section>
+        <section>
+          <h2>Системы</h2>
+          <ul class="lg-types" id="lg-types"></ul>
+        </section>
+        <section>
+          <h2>Гейтвеи</h2>
+          <ul class="lg-gw">
+            <li><svg viewBox="0 0 34 8"><line class="gw gw-working" x1="1" y1="4" x2="33" y2="4"/></svg>рабочий</li>
+            <li><svg viewBox="0 0 34 8"><line class="gw gw-closed" x1="1" y1="4" x2="33" y2="4"/></svg>закрытый</li>
+            <li><svg viewBox="0 0 34 8"><line class="gw gw-unstable" x1="1" y1="4" x2="33" y2="4"/></svg>нестабильный</li>
+          </ul>
+        </section>
+        <section>
+          <h2>Слои</h2>
+          <div class="toggles">
+            <label><input type="checkbox" data-layer="labels" checked> Подписи</label>
+            <label><input type="checkbox" data-layer="gateways" checked> Гейтвеи</label>
+            <label title="Границы и заливка территорий, логотипы фракций"><input type="checkbox" data-layer="territories" checked> Границы</label>
+            <label title="Сетка, круги расстояний и фон карты"><input type="checkbox" data-layer="markup" checked> Разметка</label>
+          </div>
+        </section>
       </div>
-      <form class="search" id="search" autocomplete="off" role="search">
-        <input id="q" type="search" list="sys-list" placeholder="Найти систему…" aria-label="Найти систему" spellcheck="false">
-        <datalist id="sys-list"></datalist>
-      </form>
-    </header>
-
-    <aside class="panel legend" id="legend" aria-label="Легенда">
-      <button class="legend-toggle" id="legend-toggle" aria-expanded="true" aria-controls="legend-body">Легенда</button>
-      <div id="legend-body">
-        <h2>Территории</h2>
-        <ul id="lg-factions" class="lg-factions"></ul>
-        <h2>Системы</h2>
-        <ul class="lg-types" id="lg-types"></ul>
-        <h2>Гейтвеи</h2>
-        <ul class="lg-gw">
-          <li><svg viewBox="0 0 34 8"><line class="gw gw-working" x1="1" y1="4" x2="33" y2="4"/></svg>рабочий</li>
-          <li><svg viewBox="0 0 34 8"><line class="gw gw-closed" x1="1" y1="4" x2="33" y2="4"/></svg>закрытый</li>
-          <li><svg viewBox="0 0 34 8"><line class="gw gw-unstable" x1="1" y1="4" x2="33" y2="4"/></svg>нестабильный</li>
-        </ul>
-        <h2>Слои</h2>
-        <div class="toggles">
-          <label><input type="checkbox" data-layer="labels" checked> подписи</label>
-          <label><input type="checkbox" data-layer="gateways" checked> гейтвеи</label>
-          <label title="Границы и заливка территорий, логотипы фракций"><input type="checkbox" data-layer="territories" checked> границы</label>
-          <label title="Сетка, круги расстояний и фон карты"><input type="checkbox" data-layer="markup" checked> разметка</label>
-        </div>
-      </div>
+      <footer lang="en">
+        <p><button type="button" id="about-btn">About</button></p>
+      </footer>
     </aside>
 
-    <div class="panel zoom" role="group" aria-label="Масштаб">
+    <div class="zoom" role="group" aria-label="Масштаб">
       <button id="zoom-in" title="Приблизить" aria-label="Приблизить">+</button>
       <button id="zoom-out" title="Отдалить" aria-label="Отдалить">−</button>
       <button id="zoom-reset" title="Показать всю карту" aria-label="Показать всю карту">⌂</button>
-      <button id="about-btn" title="О карте" aria-label="О карте">i</button>
     </div>
 
     <div id="tip" class="tip" role="tooltip" hidden></div>

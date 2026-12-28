@@ -176,11 +176,18 @@
    character setup, so it sends the homeworld it has marked already too. The game must check both messages, since a
    player can send anything, and opens the page again when it refuses a homeworld.
 
+   In a frame (SierraBay12's character setup on TGUI) the page is a file as it is, with no character put into it, and
+   talks to the window around it with postMessage() instead:
+     to the page     { starmap: { available, current } }, as above, any number of times: the map follows each
+     from the page   { starmap: { ready: true } } once it listens, then { starmap: { set_homeworld } } and
+                     { starmap: { open_wiki } }, which the window passes on to the game
+   The window answers every choice with the character as it is now, so a refused homeworld loses its mark again.
+
    MapGame.create(ctx, data) -> game     ctx: STARMAP_CTX; data: the map data
      mapOptions          for MapCore.create(): the marks (setPulse()) and the frame limit
      page()              makes the page the game's: the header, the legend, «О карте»; takes away what only the site
                          has (the elements with data-site)
-     attach(map)         the marks on this map follow the choice
+     attach(map, closeCard)   the marks on this map follow the choice; closeCard(): the homeworlds on it are out of date
      worlds(id, live)    the homeworlds to choose from, for a system's card, or null; live: they can be pressed
      openWiki(url)
      noMap               what to say instead of the map without WebGL2
@@ -193,6 +200,7 @@
   // white of a pulse is told from a lit system's ring by its size
   const AVAILABLE = '#ffffff', CHOSEN = '#ffd800';
   const DECOR_FPS = 30; // without a video card each frame is the processor's work
+  const PLACEHOLDER = '%STARMAP_CTX%'; // what the package's page has where the game puts the character in
 
   function h(tag, cls, text, parent) {
     const e = document.createElement(tag);
@@ -208,7 +216,7 @@
     const isObject = v => !!v && typeof v === 'object' && !(Array.isArray(v) && v.length);
     const worlds = new Map(), problems = [], unlisted = [], unknown = [];
     // the game puts the character in by replacing the whole string, quotes included; without that it is still there
-    if (ctx === '%STARMAP_CTX%') problems.push('the game did not put the character into the page');
+    if (ctx === PLACEHOLDER) problems.push('the game did not put the character into the page');
     else if (!isObject(ctx)) problems.push('not an object');
     const { ref, available, current } = isObject(ctx) ? ctx : {};
     if (available != null && !isObject(available)) problems.push('`available` is not an object');
@@ -225,11 +233,22 @@
   }
 
   function create(ctx, data) {
-    const { ref, worlds, problems, ...c } = parse(ctx, new Set(data.nodes.map(n => n.id)));
-    let current = c.current, map = null, homeEl = null;
-    if (problems.length) console.warn('window.STARMAP_CTX, the character: ' + problems.join('; '));
+    const ids = new Set(data.nodes.map(n => n.id));
+    // the window around the page's frame, which tells about the character; null in a window of the page's own
+    const host = ctx === PLACEHOLDER && window.parent && window.parent !== window ? window.parent : null;
+    let ref = null, worlds = new Map(), current = null;
+    let map = null, homeEl = null, known = false; // known: the character has been told
+    let explain = () => {}, close = () => {};
+    function read(c) {
+      const { problems, ...now } = parse(c, ids);
+      if (problems.length) console.warn('window.STARMAP_CTX, the character: ' + problems.join('; '));
+      ({ ref, worlds, current } = now);
+      known = true;
+    }
+    if (!host) read(ctx);
 
     function send(message) {
+      if (host) { host.postMessage({ starmap: message }, '*'); return true; }
       const byond = window.BYOND;
       if (ref && byond && typeof byond.topic === 'function') { byond.topic({ src: ref, ...message }); return true; }
       console.warn('no game to send this to: ' + JSON.stringify(message));
@@ -247,7 +266,7 @@
     }
     // in place, so the pressed button keeps the focus; a hover card can be open beside the pinned one
     function showCurrent() {
-      if (homeEl) homeEl.textContent = current || 'не выбран';
+      if (homeEl) homeEl.textContent = known ? current || 'не выбран' : '…';
       for (const b of document.querySelectorAll('.t-home button')) b.setAttribute('aria-pressed', String(b.value === current));
     }
 
@@ -278,6 +297,18 @@
       sub.textContent = 'Родной мир: ';
       homeEl = h('b', null, null, sub);
       showCurrent();
+      if (host) {
+        window.addEventListener('message', e => {
+          if (e.source !== host || !e.data || typeof e.data !== 'object' || !('starmap' in e.data)) return;
+          const were = JSON.stringify([...worlds]);
+          read(e.data.starmap);
+          if (map) map.setPulse(marks());
+          showCurrent();
+          explain();
+          if (were !== JSON.stringify([...worlds])) close();
+        });
+        send({ ready: true }); // without WebGL2 too: the page says so itself
+      }
       // «О карте»: the game opens the wiki only, any other address is there to read
       const wiki = new URL(data.wikiBase).origin + '/';
       for (const a of document.querySelectorAll('#about a')) {
@@ -287,20 +318,28 @@
         a.addEventListener('auxclick', e => { if (e.button === 1) open(e); });
       }
     }
-    function attach(m) {
+    function attach(m, closeCard) {
       map = m;
-      h('span', 'hint', worlds.size ? 'Чтобы выбрать мир, откройте карточку системы с кольцом'
-        : 'На карте нет миров, доступных персонажу. Список миров — на вкладке Background', document.querySelector('.top .sub'));
-      if (!worlds.size) return;
-      const title = h('h2', null, 'Родной мир'), rows = h('ul', 'lg-home');
+      close = closeCard;
+      const hint = h('span', 'hint', null, document.querySelector('.top .sub'));
+      const part = h('section');
+      h('h2', null, 'Родной мир', part);
+      const rows = h('ul', 'lg-home', null, part);
       for (const [cls, text] of [['ring', 'можно выбрать'], ['ring chosen', 'выбран сейчас']]) {
         const li = h('li', null, null, rows);
         h('span', cls, null, li);
         li.append(text);
       }
-      document.getElementById('legend-body').prepend(title, rows);
-      document.querySelector('#about p').after(h('p', null, 'Белым кольцом отмечены системы с мирами, доступными персонажу, '
-        + 'золотым — система выбранного мира. Чтобы сменить родной мир, откройте карточку системы и нажмите на название мира.'));
+      document.getElementById('legend').prepend(part);
+      const about = h('p', null, 'Белым кольцом отмечены системы с мирами, доступными персонажу, '
+        + 'золотым — система выбранного мира. Чтобы сменить родной мир, откройте карточку системы и нажмите на название мира.');
+      document.querySelector('#about p').after(about);
+      explain = () => {
+        part.hidden = about.hidden = !worlds.size;
+        hint.textContent = !known ? '' : worlds.size ? 'Чтобы выбрать мир, откройте карточку системы с кольцом'
+          : 'На карте нет миров, доступных персонажу. Список миров — на вкладке Background';
+      };
+      explain();
     }
 
     return {
@@ -313,8 +352,8 @@
 })();
 
 /* Galactic map of SierraBay12 — the page around the WebGL map core (js/gl-core.js): hover and pinned cards (drawn by
-   js/card.js), the faction highlight, the legend with its filters and layer toggles, search, anchors, keys, keyboard
-   access to the map, the fallback without WebGL2, the ?fps meter, and the «Редактор» button, which loads the editor
+   js/card.js), the faction highlight, the menu on the left (search, the legend with its filters, the layers), anchors, keys, keyboard
+   access to the map, the fallback without WebGL2, the ?fps meter, and the «Редактор карты» button, which loads the editor
    (js/editor.js) only when it is used or the address has ?edit. Talks to the map only through the core's interface.
 
    ?ref=<version>, ?diff=<version>[&ref=<version>]: the map of another version of the data, for reviewing a submission.
@@ -331,12 +370,15 @@
      source()                    { schema, col } as loaded from data/*.json, or null when the page has the data inlined
      setData(data)               new map data: the map, the legend, search and the keyboard links follow; the pinned card
                                  stays if its object is still there
-     setEditing(on, pick)        cards, highlights and clicks step aside for the editor; pick(kind, id) is called where
+     setEditing(on, pick, width) cards, highlights and clicks step aside for the editor, whose panel covers `width` px on
+                                 the right; pick(kind, id) is called where
                                  the site would fly to a system and pin its card (search)
      renderCard(box, kind, obj, { pinned, buttons, factions })   a card as the site draws it, into `box`: kind 'node'
                                  (a system) or 'terr'; pinned: links live; buttons: the copy and close buttons;
                                  factions: id -> faction (default: the data's)
      publishedAddress()          the address of the published map: this page without the review and the editor
+     mapBox()                    the part of the window where the map is in sight, not under the menu or the editor's
+                                 panel: { left, top, right, bottom }, client px; map.flyTo() lands in its middle
      setCardEdge(fn)             fn(x) -> the right edge the cards keep to, client px, for an anchor at x (default: the
                                  window's) */
 (async () => {
@@ -354,8 +396,8 @@
     const b = await window.MAP_BUILD, el = document.getElementById('build');
     if (!b) return;
     const d = new Date(b.date);
-    el.textContent = ' · сборка ' + b.n;
-    el.title = 'коммит ' + b.sha + ', ' + d.toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'short' });
+    el.textContent = ' · build ' + b.n;
+    el.title = 'commit ' + b.sha + ', ' + d.toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' });
     el.hidden = false;
   })();
 
@@ -403,10 +445,41 @@
     else if (!e) window.open(url, '_blank', 'noopener');
   }
 
+  // ---------- the menu ----------
+  // It opens over the map, which stays where it is; the core only hears what part of it is covered, so that the whole
+  // map and what is flown to come into the part in sight. On a narrow window the menu starts closed and is not counted:
+  // it closes by itself there
+  const NARROW = 720; // as in css/map.css
+  const sideBtn = document.getElementById('side-toggle');
+  const narrow = () => innerWidth <= NARROW;
+  let sideOpen = true, dockWidth = 0; // dockWidth: the editor's panel, on the right
+  function setSide(open) {
+    sideOpen = open;
+    document.body.classList.toggle('side-closed', !open);
+    sideBtn.setAttribute('aria-expanded', String(open));
+  }
+  setSide(!narrow());
+  const covered = () => ({ left: sideOpen && !narrow() ? document.getElementById('side').getBoundingClientRect().width : 0, right: dockWidth });
+
   // input is taken on #view, not the canvas, so a benchmark can dispatch its events there
-  const map = MapCore.create(canvas, D, { antialias: AA, input: view$, font: FONT, motion, ...(game && game.mapOptions) });
+  const map = MapCore.create(canvas, D, { antialias: AA, input: view$, font: FONT, motion, inset: covered(), ...(game && game.mapOptions) });
   if (!map) { fallback(); loaded(); return; }
-  if (game) game.attach(map);
+  let area; // the part of the window where the map is in sight (mapBox())
+  function setArea() {
+    const c = covered();
+    area = { left: c.left, top: 0, right: innerWidth - c.right, bottom: innerHeight };
+    map.setInset(c);
+  }
+  setArea();
+  addEventListener('resize', setArea); // after the core's own, which goes by the panels as they were
+  function toggleSide(open) {
+    if (open === sideOpen) return;
+    setSide(open);
+    setArea();
+  }
+  sideBtn.onclick = () => toggleSide(!sideOpen);
+  view$.addEventListener('pointerdown', () => { if (narrow()) toggleSide(false); });
+  if (game) game.attach(map, () => { if (pinned) deselect(); else hideTip(); });
   map.on('frame', function first(e) {
     if (e.drawn) { map.off('frame', first); loaded(); }
   });
@@ -512,20 +585,20 @@
   }
   // Hover intent: the first card appears after a short pause, so sweeping across the map stays quiet; while one is
   // open (or was just closed) the next appears at once, without animation. Cards sit beside their anchor, flipped
-  // to stay inside the window
+  // to stay where the map is in sight
   const SHOW_DELAY = 220, WARM_MS = 450, OUT_MS = 110;
   let tipOn = false, showTimer = 0, hideTimer = 0, lastHidden = -1e9;
   const tipAt = { x: 0, y: 0 };
 
   // a card tw x th beside its anchor (x, y): below right, flipped where it would leave the window, then kept 8 px
-  // inside the top and left edges. ox/oy: the card's corner nearest the anchor; dx/dy: how far the clamp moved it
+  // inside the top edge and the menu's. ox/oy: the card's corner nearest the anchor; dx/dy: how far the clamp moved it
   const TIP_GAP = 14;
   let cardEdge = () => innerWidth; // the right edge the cards keep to, for an anchor at x (setCardEdge)
   function besideAnchor(x, y, tw, th) {
     let left = x + TIP_GAP, top = y + TIP_GAP, ox = 'left', oy = 'top';
     if (left + tw > cardEdge(x) - 8) { left = x - tw - TIP_GAP; ox = 'right'; }
     if (top + th > innerHeight - 8) { top = y - th - TIP_GAP; oy = 'bottom'; }
-    const cl = Math.max(8, left), ct = Math.max(8, top);
+    const cl = Math.max(area.left + 8, left), ct = Math.max(8, top);
     return { left: cl, top: ct, ox, oy, dx: cl - left, dy: ct - top };
   }
   // a pinned card picks its side once and keeps it while the map pans, rather than jumping to the other side
@@ -759,7 +832,7 @@
   // back. A homeworld is chosen only where it can be seen: a system outside the window is flown to first. A flight cut
   // short never lands, and one whose system's link has lost the focus meanwhile leaves the focus and the cards alone
   let homing = null; // the system flown to
-  const inWindow = (x, y) => x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight;
+  const inWindow = (x, y) => x >= area.left && y >= area.top && x <= area.right && y <= area.bottom;
   function toHomeworlds(o, world) { // world: the one to stop at, or the first
     const land = () => {
       pinNode(o);
@@ -846,19 +919,22 @@
   const TYPE_FILTERS = Object.fromEntries(TYPE_ROWS.map(r => [r[0], r[3]]));
   const lgT = document.getElementById('lg-types');
   const iconDpr = devicePixelRatio || 1;
+  // a marker's icon, 18 x 14 CSS px, drawn by the core
+  function markerIcon(marker, parent) {
+    const icon = h('canvas', 'marker', null, parent);
+    icon.width = Math.round(18 * iconDpr); icon.height = Math.round(14 * iconDpr);
+    icon.setAttribute('aria-hidden', 'true');
+    const ctx = icon.getContext('2d');
+    ctx.setTransform(iconDpr, 0, 0, iconDpr, 9 * iconDpr, 7 * iconDpr);
+    MapCore.drawMarker(ctx, Object.assign({ mult: 1 }, marker), FONT);
+  }
   TYPE_ROWS.forEach(([key, marker, text]) => {
     const li = h('li', null, null, lgT);
     const b = h('button', null, null, li);
     b.type = 'button';
     b.setAttribute('aria-pressed', 'false');
     b.title = `${text} — показать только такие системы`;
-    // the marker's icon, 18 x 14 CSS px, drawn by the core
-    const icon = h('canvas', null, null, b);
-    icon.width = Math.round(18 * iconDpr); icon.height = Math.round(14 * iconDpr);
-    icon.setAttribute('aria-hidden', 'true');
-    const ctx = icon.getContext('2d');
-    ctx.setTransform(iconDpr, 0, 0, iconDpr, 9 * iconDpr, 7 * iconDpr);
-    MapCore.drawMarker(ctx, Object.assign({ mult: 1 }, marker), FONT);
+    markerIcon(marker, b);
     b.append(text);
     b.onclick = () => setTypeFilter(typeFilter === key ? null : key);
     b._key = key;
@@ -875,51 +951,82 @@
       if (!territoriesOn && (pinned ? pinned.kind === 'terr' : TERR.has(location.hash.slice(1)))) deselect();
     });
   });
-  const lgBtn = document.getElementById('legend-toggle');
-  const lgBody = document.getElementById('legend-body');
-  function setLegend(open) {
-    lgBtn.setAttribute('aria-expanded', String(open));
-    lgBody.hidden = !open;
-  }
-  lgBtn.onclick = () => setLegend(lgBody.hidden);
-  if (innerWidth < 1100 || innerHeight < 760) setLegend(false);
 
   // ---------- search & deep links ----------
-  const dl = document.getElementById('sys-list');
+  // The field and the list under it: every system, or those the typed text is found in. The focus stays in the field:
+  // the arrow keys walk the list, Enter takes the lit row
+  const qi = document.getElementById('q'), list = document.getElementById('sys-list');
   const norm = s => (s || '').toLowerCase().replace(/[’'`.\s-]/g, '').replace(/ё/g, 'е');
-  // findNode walks byName's order too: a tie goes to the option listed first
-  let byName, searchKeys, optionValues;
+  let systems; // { n, keys, row } by name; row: its <li>, made when it is first shown
+  let shown = [], lit = null; // the rows in the open list, and the lit one of them
+  let typed = false; // the field has typed text, not the name of the system taken last
   function buildSearch() {
-    byName = D.nodes.slice().sort((a, b) => a.name.localeCompare(b.name));
-    dl.textContent = '';
-    byName.forEach(n => {
-      const o = document.createElement('option');
-      o.value = n.ru && norm(n.ru) !== norm(n.name) ? `${n.name} — ${n.ru}` : n.name;
-      dl.appendChild(o);
-    });
-    searchKeys = byName.map(n => [norm(n.name), norm(n.ru), n.id.replace(/-/g, '')]);
-    optionValues = new Set([...dl.options].map(o => o.value));
+    closeList();
+    systems = D.nodes.slice().sort((a, b) => a.name.localeCompare(b.name))
+      .map(n => ({ n, keys: [norm(n.name), norm(n.ru), n.id.replace(/-/g, '')], row: null }));
   }
   buildSearch();
-  // an exact key wins at once; else the shortest key that starts with the query; else the shortest that contains it
-  function findNode(q) {
-    const s = norm(q.split(' — ')[0]);
-    const s2 = norm(q);
-    if (!s) return null;
-    let best = null, bestL = Infinity;
-    for (let i = 0; i < byName.length; i++) {
-      for (const k of searchKeys[i]) {
-        if (k === s || k === s2) return byName[i];
-        if (k.length < bestL && k.startsWith(s)) { bestL = k.length; best = byName[i]; }
-      }
+  // the systems with a key that is the query, then those with one that starts with it, then those with one that has it inside
+  function findSystems(q) {
+    const s = norm(q);
+    if (!s) return [];
+    const rank = k => (k === s ? 0 : k.startsWith(s) ? 1 : k.includes(s) ? 2 : 3);
+    return systems.map(o => [Math.min(...o.keys.map(rank)), o]).filter(([r]) => r < 3).sort((a, b) => a[0] - b[0]).map(([, o]) => o);
+  }
+  function makeRow(o) {
+    const n = o.n, f = FAC[n.faction], li = h('li');
+    li.id = 'sys-' + n.id;
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', 'false');
+    markerIcon(n, li);
+    const names = h('span', 'names', n.name, li);
+    if (n.ru && norm(n.ru) !== norm(n.name)) h('span', 'ru', n.ru, names);
+    if (f) {
+      const chip = h('span', 'chip', null, li);
+      chip.style.color = f.color;
+      chip.title = f.name;
     }
-    if (best) return best;
-    for (let i = 0; i < byName.length; i++) {
-      for (const k of searchKeys[i]) if (k.length < bestL && k.includes(s)) { bestL = k.length; best = byName[i]; }
+    li._s = o;
+    return li;
+  }
+  function light(o, scroll) {
+    if (lit) lit.row.setAttribute('aria-selected', 'false');
+    lit = o || null;
+    qi.setAttribute('aria-activedescendant', lit ? lit.row.id : '');
+    if (!lit) return;
+    lit.row.setAttribute('aria-selected', 'true');
+    if (scroll) lit.row.scrollIntoView({ block: 'nearest' });
+  }
+  function openList() {
+    const some = typed && !!norm(qi.value);
+    shown = some ? findSystems(qi.value) : systems;
+    list.textContent = '';
+    for (const o of shown) list.appendChild(o.row || (o.row = makeRow(o)));
+    if (!shown.length) {
+      const li = h('li', 'none', 'Ничего не найдено', list);
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-disabled', 'true');
     }
-    return best;
+    list.hidden = false;
+    qi.setAttribute('aria-expanded', 'true');
+    list.scrollTop = 0;
+    light(some ? shown[0] : shown.find(o => o.n.name === qi.value), true);
+  }
+  function closeList() {
+    light(null);
+    list.hidden = true;
+    qi.setAttribute('aria-expanded', 'false');
+  }
+  function take(o) {
+    qi.value = o.n.name;
+    typed = false;
+    qi.classList.remove('nf');
+    closeList();
+    focusNode(o.n);
+    qi.blur();
   }
   function focusNode(n, k) {
+    if (narrow()) toggleSide(false); // the menu is over the map
     if (editing) { if (pick) pick('system', n.id); return; } // the editor flies there itself
     unpin();
     // pin() writes the anchor on landing; a flight cut short must not leave the previous card's in the address
@@ -942,17 +1049,44 @@
     clearHash();
     if (from && from.link) focusQuietly(from);
   }
-  const qi = document.getElementById('q');
   document.getElementById('search').addEventListener('submit', e => {
     e.preventDefault();
-    const n = findNode(qi.value);
-    qi.classList.toggle('nf', !n);
-    if (n) { focusNode(n); qi.blur(); }
+    const o = lit || findSystems(qi.value)[0];
+    if (o) take(o); else qi.classList.add('nf');
   });
   qi.addEventListener('input', () => {
     qi.classList.remove('nf');
-    if (optionValues.has(qi.value)) { const n = findNode(qi.value); if (n) focusNode(n); }
+    typed = true;
+    openList();
   });
+  qi.addEventListener('click', () => {
+    if (!list.hidden) return;
+    if (!typed) qi.select(); // the name of the last one taken: typing replaces it
+    openList();
+  });
+  qi.addEventListener('focusout', () => { closeList(); qi.classList.remove('nf'); });
+  qi.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    const down = e.key === 'ArrowDown';
+    if (e.key === 'Escape' && !list.hidden) closeList();
+    else if (!down && e.key !== 'ArrowUp') return;
+    else if (list.hidden) openList();
+    else if (shown.length) {
+      const i = shown.indexOf(lit);
+      light(shown.at(down ? (i + 1) % shown.length : Math.max(i, 0) - 1), true); // round the ends
+    }
+    e.preventDefault();
+  });
+  const openBtn = document.getElementById('q-open');
+  openBtn.addEventListener('click', () => {
+    if (!list.hidden) { closeList(); return; }
+    qi.focus();
+    openList();
+  });
+  for (const el of [openBtn, list]) el.addEventListener('mousedown', e => e.preventDefault()); // the field keeps the focus
+  const rowOf = e => { const li = e.target.closest('li'); return li && li._s; };
+  list.addEventListener('pointermove', e => { const o = rowOf(e); if (o && o !== lit) light(o); });
+  list.addEventListener('click', e => { const o = rowOf(e); if (o) take(o); });
 
   // about
   const about = document.getElementById('about');
@@ -995,7 +1129,7 @@
     if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
     if (editing && e.key === 'Escape') return; // the editor's
     const v = map.view();
-    if (e.key === '/') { e.preventDefault(); qi.focus(); }
+    if (e.key === '/') { e.preventDefault(); toggleSide(true); qi.focus(); }
     else if (e.key === '+' || e.key === '=') map.flyTo(v.x, v.y, v.k * 1.5, 250);
     else if (e.key === '-' || e.key === '_') map.flyTo(v.x, v.y, v.k / 1.5, 250);
     else if (e.key === '0') map.reset();
@@ -1023,7 +1157,7 @@
         if (d < best && inside(x, y)) { best = d; at = { x, y }; }
       }
     }
-    const k = Math.max(map.fitK(), Math.min(view$.clientWidth / (x1 - x0 + 1), view$.clientHeight / (y1 - y0 + 1)) * 0.8);
+    const k = Math.max(map.fitK(), Math.min((area.right - area.left) / (x1 - x0 + 1), (area.bottom - area.top) / (y1 - y0 + 1)) * 0.8);
     unpin();
     if (location.hash !== '#' + g.id) clearHash(); // as in focusNode
     map.flyTo(cx, cy, k, 800, () => { const now = TERR.get(g.id); if (now) pinTerr(now, at); }); // as in focusNode
@@ -1078,8 +1212,6 @@
     });
     function place() {
       stat = `${innerWidth}×${innerHeight} dpr ${+(devicePixelRatio || 1).toFixed(2)} canvas ${canvas.width}×${canvas.height} aa ${AA ? 1 : 0}`;
-      // under the header, whatever its height (it wraps on a narrow window)
-      box.style.top = Math.round(document.querySelector('header.top').getBoundingClientRect().bottom + 4) + 'px';
       dirty = true;
     }
     function show(now) {
@@ -1176,14 +1308,20 @@
     else if (o.kind === 'node') pinNode(o);
     else pinTerr(o, was.at);
   }
-  function setEditing(on, onPick) {
+  function setEditing(on, onPick, width) {
     editing = !!on;
     pick = onPick || null;
     if (editing) { deselect(); clearHighlight(); setHovered(null); hidePeek(); }
+    const v = map.view(), [w, ht] = D.size;
+    const whole = Math.abs(v.k - map.fitK()) < 1e-3 && Math.hypot(v.x - w / 2, v.y - ht / 2) < 1;
+    dockWidth = editing && width || 0;
+    if (editing && innerWidth < 1100) setSide(false);
+    setArea();
+    if (whole) map.reset(); // the whole map stays whole beside the editor's panel
   }
   window.MapShell = {
     map, data: () => D, source: () => SOURCE, setData, setEditing,
-    renderCard, publishedAddress,
+    renderCard, publishedAddress, mapBox: () => area,
     setCardEdge(fn) { cardEdge = fn; },
   };
 
@@ -1203,7 +1341,7 @@
     return;
   }
 
-  // The «Редактор» button and ?edit: the editor's stylesheet and scripts are loaded only then
+  // The «Редактор карты» button and ?edit: the editor's stylesheet and scripts are loaded only then
   let editorLoad = null;
   function loadEditor() {
     if (editorLoad) return editorLoad;

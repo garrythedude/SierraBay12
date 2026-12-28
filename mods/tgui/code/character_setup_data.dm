@@ -523,75 +523,13 @@
 		"emailBranches" = email_branches,
 	)
 
-/datum/preferences/proc/tgui_build_starmap_info()
-	return list(
-		"Sol" = list("title" = "Sol System", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Cradle of human civilization and center of the Sol Central Government (~60 billion residents).", "worlds" = "Earth, Mars, Luna, Venus, Ceres, Kuiper Belt, Kuiper Interdust, Pluto"),
-		"AlphaCentauri" = list("title" = "Alpha Centauri", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Nearest star system to Sol at 4 light years. Tiamant was humanity's first interstellar colony.", "worlds" = "Tiamant (Quig)"),
-		"TauCeti" = list("title" = "Tau Ceti", "faction" = "SCG", "color" = "#4c88c4", "desc" = "One of the best systems to live in human space, anchored by urban Ceti Epsilon.", "worlds" = "Ceti Epsilon"),
-		"Helios" = list("title" = "Helios", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Major transit hub with gateway connections to 7 other systems and a strong banking sector.", "worlds" = "Eos"),
-		"Galilei" = list("title" = "Galilei System", "faction" = "Neutral", "color" = "#8d9aa6", "desc" = "Neutral border system between SCG and GCC. Site of the Gaia Conflict.", "worlds" = "Gaia"),
-		"Nyx" = list("title" = "Nyx", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Home to the only known phoron giant in the galaxy, drawing corporate capital and intrigue.", "worlds" = "Brinkburn, Kaldark, Roanok, Yuklit, Casser"),
-		"Gessshire" = list("title" = "Gessshire", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Home of the Lorrimanian Science Directorate and leading cloning technology.", "worlds" = "Lorriman"),
-		"Yuklid" = list("title" = "Yuklid", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Binary system with a hot tropical habitable world.", "worlds" = "Yuklid V"),
-		"Lordania" = list("title" = "Lordania", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Capital system of the Second Lordanian Republic within the SCG.", "worlds" = "Lordania, Kingston"),
-		"Gavil" = list("title" = "Gavil", "faction" = "SCG", "color" = "#4c88c4", "desc" = "G-type star with seven planets; Tersten hosts settled plains while outer worlds hold mines.", "worlds" = "Tersten"),
-		"Lucinaer" = list("title" = "Lucinaer", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Binary star system with a desert habitable world.", "worlds" = "Cinu"),
-		"Mirania" = list("title" = "Mirania", "faction" = "Independent", "color" = "#8d9aa6", "desc" = "Controlled by a small isolationist human nation.", "worlds" = "Mirania III"),
-		"Copernicus" = list("title" = "Copernicus", "faction" = "Frontier Alliance", "color" = "#4b8f68", "desc" = "Former SCG system that helped found the Frontier Alliance in 2311.", "worlds" = "Iolaus, Brahe"),
-		"GCepheus" = list("title" = "Gamma Cephei", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Far frontier SCG system, 45 light years from Earth.", "worlds" = "Tadmor"),
-		"IAndromeda" = list("title" = "Upsilon Andromedae", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Border SCG system, 44 light years from Earth.", "worlds" = "Saffar"),
-		"XX168" = list("title" = "XX-168", "faction" = "Independent", "color" = "#97a1ad", "desc" = "Home system of the Giant Armored Serpentids.", "worlds" = "Tau-Wilo"),
-		"Klaudof" = list("title" = "Klaudof", "faction" = "Neutral", "color" = "#8d9aa6", "desc" = "Hosts both a luxury Gilthari resort world and the medieval Kingdom of Avalon.", "worlds" = "Avalon, Paraiso a Astres"),
-		"Typhonia" = list("title" = "Typhonia", "faction" = "SCG", "color" = "#4c88c4", "desc" = "Young colony administered by the SCG.", "worlds" = "KPE-5"),
-		"AlKidr" = list("title" = "Al-Kidr", "faction" = "Frontier Alliance", "color" = "#4b8f68", "desc" = "Unstable one-way gateway from the Terran Commonwealth era.", "worlds" = "Last Stop Station"),
-		"Castor" = list("title" = "Castor", "faction" = "Frontier Alliance", "color" = "#4b8f68", "desc" = "Sparsely populated system with a mostly abandoned colony.", "worlds" = "Urim"),
-		"Pollux" = list("title" = "Pollux", "faction" = "Frontier Alliance", "color" = "#4b8f68", "desc" = "Former Commonwealth system with a notable agricultural commune.", "worlds" = "Sunset"),
-		"Cor" = list("title" = "Cor", "faction" = "Frontier Alliance", "color" = "#4b8f68", "desc" = "Frontier hub of cartels, gambling, and contraband near SCG borders.", "worlds" = "Zarkoz"),
-		"Senavus" = list("title" = "Senavus", "faction" = "Frontier Alliance", "color" = "#4b8f68", "desc" = "Site of a mysterious planet under study by the SCG Expeditionary Corps.", "worlds" = "Maxima / E-14b"),
-		"Porrima" = list("title" = "Porrima", "faction" = "Frontier Alliance", "color" = "#4b8f68", "desc" = "Oceanic resort world drawing tourists across the galaxy.", "worlds" = "Kadze"),
-		"Locutus" = list("title" = "Locutus", "faction" = "Destination", "color" = "#9ca8b6", "desc" = "Final destination of the NSV Sierra expedition.", "worlds" = ""),
-		"Phiros" = list("title" = "Phiros", "faction" = "Independent", "color" = "#8d9aa6", "desc" = "Ruins of an ancient civilization controlled by the Tartessos Science Directorate.", "worlds" = "Tartessos"),
-		"Gilgamesh" = list("title" = "Gilgamesh", "faction" = "GCC", "color" = "#b55454", "desc" = "Capital of the Gilgamesh Colonial Confederation (~40 billion residents).", "worlds" = "Terra, Novaya Zemlya"),
-		"Sestris" = list("title" = "Sestris", "faction" = "GCC", "color" = "#b55454", "desc" = "Part of the Sestris-Bratis Union; Amelia maintains an isolationist policy.", "worlds" = "Amelia"),
-		"Bratis" = list("title" = "Bratis", "faction" = "GCC", "color" = "#b55454", "desc" = "Formally equal partner in the Sestris-Bratis Union, politically tied to Sestris.", "worlds" = "Sevua (shared pool: Amelia)"),
-		"Ursa" = list("title" = "Ursa", "faction" = "Independent", "color" = "#8d9aa6", "desc" = "Magnar Republic seeks entry into the GCC despite repeated refusals.", "worlds" = "Magnitka"),
-		"Denebola" = list("title" = "Denebola", "faction" = "GCC", "color" = "#b55454", "desc" = "Arid world of Valy contested strategically between GCC and Lordania.", "worlds" = "Valy"),
-		"Tyannani" = list("title" = "Tyannani", "faction" = "GCC", "color" = "#b55454", "desc" = "Capital of the Confederate Systems of Lordania, filled with orbital habitats.", "worlds" = "Penglai"),
-		"Visser" = list("title" = "Visser", "faction" = "GCC", "color" = "#b55454", "desc" = "Technocratic world governed by a benevolent AI in Visser City.", "worlds" = "Providence"),
-		"Altair" = list("title" = "Altair", "faction" = "GCC", "color" = "#b55454", "desc" = "GCC transit hub system.", "worlds" = "Qabil"),
-		"Chardaan" = list("title" = "Chardaan", "faction" = "GCC", "color" = "#b55454", "desc" = "Triple-star system anchored by a major mining colony on volcanic Chard.", "worlds" = "Chard"),
-		"Kernel" = list("title" = "Kernel", "faction" = "Positronic Union", "color" = "#4ca172", "desc" = "Sole system controlled by the Positronic Union.", "worlds" = "Root"),
-		"QerrValis" = list("title" = "Qerr'Valis", "faction" = "Skrellian Empire", "color" = "#b4ab52", "desc" = "Skrell home system and the oldest surviving interstellar state (~90 billion residents).", "worlds" = "Qerrbalak"),
-		"QoaLo" = list("title" = "Qoa'lo", "faction" = "Skrellian Empire", "color" = "#b4ab52", "desc" = "Skrell city-states heavily influenced by SCG trade.", "worlds" = "Mi'tor'qi"),
-		"HarrKelm" = list("title" = "Harr'Kelm", "faction" = "Skrellian Empire", "color" = "#b4ab52", "desc" = "Industrial hub rich in diamond deposits.", "worlds" = "Talamira"),
-		"ZamsiinIr" = list("title" = "Zamsiin-Ir", "faction" = "Tajara", "color" = "#8672b8", "desc" = "Capital system of the Adhomai Commonwealth (~13.7 billion residents).", "worlds" = "Ahdomai"),
-		"SiirahnIr" = list("title" = "Sii'rahn-Ir", "faction" = "Tajara", "color" = "#8672b8", "desc" = "Second inhabited Tajara system, centered on oceanic Sanu'khan-Zar.", "worlds" = "Sanu'khan-Zar (shared pool: Ahdomai)"),
-		"UzoEsa" = list("title" = "Uzo-Esa", "faction" = "Unathi", "color" = "#7f9e52", "desc" = "Unathi home system containing Moghes and Ouere.", "worlds" = "Moghes, Ouere"),
-		"Vox" = list("title" = "Vox Territory", "faction" = "Vox", "color" = "#bf7b42", "desc" = "Nomadic shoal-ships engaged in raiding and artifact trade.", "worlds" = "Ark-Dweller, Shroud-Dweller, Ship-Dweller"),
-		"ANeech" = list("title" = "A'Neech", "faction" = "Resomi", "color" = "#97a1ad", "desc" = "Capital of the Sirisai Empire, shrouded in secrecy.", "worlds" = "Birdcage (Colchis Habitat), Eremus, Asranda, Zer'een (Saveel)"),
-		"Sierra" = list("title" = "NSV Sierra", "faction" = "SCG Research Vessel", "color" = "#6a90b8", "desc" = "Research and expedition vessel.", "worlds" = ""),
-	)
-
-/datum/preferences/proc/tgui_build_starmap_dynamic()
+/// What the star map (mods/starmap_background) is told about the character
+/datum/preferences/proc/tgui_build_starmap_data(mob/user)
 	var/datum/category_item/player_setup_item/background/starmap/sm_item = tgui_get_setup_item(/datum/category_item/player_setup_item/background/starmap)
-	var/list/avail_hw = sm_item ? sm_item.get_available_homeworlds() : list()
-	var/list/avail_sys = sm_item ? sm_item.get_available_systems() : list()
-	var/list/planets = list()
-	var/cur_home = cultural_info[TAG_HOMEWORLD] || ""
-	var/cur_system = ""
-	ensure_starmap_homeworld_map()
-	if(STARMAP_HOMEWORLD_MAP)
-		for(var/sys_key in avail_sys)
-			var/list/reach = STARMAP_HOMEWORLD_MAP[sys_key] & avail_hw
-			if(length(reach))
-				planets[sys_key] = reach
-			if(cur_home && (cur_home in STARMAP_HOMEWORLD_MAP[sys_key]))
-				cur_system = sys_key
 	return list(
-		"currentHomeworld" = cur_home,
-		"currentSystem" = cur_system,
-		"availableSystems" = avail_sys,
-		"planetsBySystem" = planets,
+		"url" = get_starmap_url(user?.client),
+		"available" = sm_item ? sm_item.get_available_systems() : list(),
+		"current" = cultural_info[TAG_HOMEWORLD] || null,
 	)
 
 /datum/preferences/proc/tgui_build_occupation_data(mob/user)

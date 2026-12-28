@@ -165,19 +165,12 @@ export type BackgroundData = {
   emailBranches: EmailBranch[];
 };
 
-export type StarmapSystemInfo = {
-  title: string;
-  faction: string;
-  color: string;
-  desc: string;
-  worlds: string;
-};
-
-export type StarmapDynamic = {
-  currentHomeworld: string;
-  currentSystem: string;
-  availableSystems: Record<string, BooleanLike>;
-  planetsBySystem: Record<string, string[]>;
+export type StarmapData = {
+  /** The map's page, once the player has been sent its files */
+  url: string | null;
+  /** Homeworlds the character may have, by the id of their system on the map; an empty list comes as an array */
+  available: Record<string, string[]> | never[];
+  current: string | null;
 };
 
 export type OccupationJob = {
@@ -541,7 +534,6 @@ export type CharacterSetupData = {
   maxQueued: number;
   maxLoadoutSlots: number;
   maxGearCost: number | null;
-  starmapInfo: Record<string, StarmapSystemInfo>;
   hasDonLoadout: BooleanLike;
   activeTab: string;
   isGuest: BooleanLike;
@@ -556,7 +548,7 @@ export type CharacterSetupData = {
   picker: PickerData | null;
   physical?: PhysicalData;
   background?: BackgroundData;
-  starmap?: StarmapDynamic;
+  starmap?: StarmapData;
   occupation?: OccupationData;
   roles?: RolesData;
   cybernetics?: CyberneticsData;
